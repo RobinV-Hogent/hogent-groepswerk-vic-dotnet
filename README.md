@@ -2,10 +2,10 @@
 
 ## Students
 
-- Joren Vermeersch
-- Angela Degryse
-- Robin Vermeir
-- Kerem Yilmaz
+- Robin: https://www.linkedin.com/in/vermeirrobin/
+- Joren: https://www.linkedin.com/in/jorenvermeersch/
+- Angela: https://www.linkedin.com/in/angeladegryse/
+- Kerem: https://www.linkedin.com/in/kerem-yilmaz-67b650256/
 
 ## Credentials
 
