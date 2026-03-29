@@ -1,0 +1,72 @@
+﻿@page "/account/{id:long}"
+
+<PageTitle>Details beheerder</PageTitle>
+
+@if (account is null)
+{
+    <Loading />
+}
+else
+{
+    <ThreeColumnLayout>
+        <OneWidth>
+            <ButtonGroup>
+                <BackButton Text="Terug" OnClick="NavigateBack" />
+                <span class="outline-end">
+                    <StatusIndicator State="@account.GetStateString()" />
+                </span>
+                <AuthorizeView Roles="Master, Administrator">
+                    <Button Text="Beheren" IsEnabled="@false" />
+                </AuthorizeView>
+            </ButtonGroup>
+            
+            <DataCard Entries="@datacards.GetValueOrDefault(USERNAME_KEY)" />
+
+            <Title Text="Algemeen" />
+            <DataCard Entries="@datacards.GetValueOrDefault(GENERAL_INFORMATION_KEY)" />
+
+            <Title Text="Contactgegevens" />
+            <DataCard Entries="@datacards.GetValueOrDefault(CONTACT_INFORMATION_KEY)" />
+        </OneWidth>
+        <TwoWidth>
+            <Title Text="Virtuele machines" />
+            @if(account.VirtualMachines is not null && account.VirtualMachines.Any())
+            {
+                <WithTwoColumns>
+                    <div>
+                        @foreach (var machine in account.VirtualMachines.Take(5))
+                        {
+                            <StatusCard Value="@machine.Fqdn"
+                            Active="@machine.IsActive()"
+                            Href="@machine.GetDetailUrl()" />
+                        }
+                    </div>
+                    <div>
+                        @foreach (var machine in account.VirtualMachines.Skip(5).Take(5))
+                        {
+                            <StatusCard Value="@machine.Fqdn"
+                            Active="@machine.IsActive()"
+                            Href="@machine.GetDetailUrl()" />
+                        }
+                    </div>
+                </WithTwoColumns>
+                @*<PageSelector OnClick="@ChangePage" NumberOfPages=@totalPages SelectedPage="@selectedPage" />*@
+            }
+            else
+            {
+                <NoResultsMessage Message="@string.Format($"{account.GetFullName()} is nog geen verantwoordelijke voor virtuele machines.")" />
+            }
+            
+        </TwoWidth>
+    </ThreeColumnLayout>
+}
+
+
+
+
+
+
+
+
+
+

@@ -1,0 +1,5 @@
+﻿.port-button:hover {
+    color: var(--dark-red); 
+    background-color: var(--light-red); 
+    border-color: var(--light-red); 
+}

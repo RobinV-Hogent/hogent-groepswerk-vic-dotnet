@@ -1,0 +1,17 @@
+﻿@inherits LayoutComponentBase
+@using Client.Components
+@inject NavigationManager NavigationManager
+
+<div class="background-color-change"></div>
+
+<NavigationMenu />
+
+<main>
+    @Body
+</main>
+
+<Footer InverseStyle=true />
+
+<MudThemeProvider />
+<MudDialogProvider />
+<MudSnackbarProvider />

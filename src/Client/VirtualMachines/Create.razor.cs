@@ -1,0 +1,227 @@
+using Client.Extensions;
+using Client.SharedFiles.Resources;
+using Domain.Constants;
+using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.Localization;
+using Newtonsoft.Json;
+using Shared.Accounts;
+using Shared.Customers;
+using Shared.Hosts;
+using Shared.Ports;
+using Shared.VirtualMachines;
+
+namespace Client.VirtualMachines;
+
+public partial class Create
+{
+    [Inject] public IVirtualMachineService VirtualMachineService { get; set; } = default!;
+    [Inject] public IHostService HostService { get; set; } = default!;
+    [Inject] public IAccountService AccountService { get; set; } = default!;
+    [Inject] public IPortService PortService { get; set; } = default!;
+    [Inject] public ICustomerService CustomerService { get; set; } = default!;
+    [Inject] public IStringLocalizer<Resource> Localizer { get; set; } = default!;
+    [Inject] public NavigationManager Navigation { get; set; } = default!;
+
+    private VirtualMachineDto.Mutate VirtualMachine { get; set; } = new();
+
+    private HashSet<PortDto> chosenPorts = new();
+    public HostDto.Detail? chosenHost;
+    private CredentialsDto NewCredentials = new();
+
+    private List<HostDto.Index>? Hosts { get; set; }
+    private List<CustomerDto.Index>? Customers { get; set; }
+    private List<AccountDto.Index>? Accounts { get; set; }
+    public List<PortDto>? Ports { get; set; } = new();
+
+
+    protected override async Task OnInitializedAsync()
+    {
+        HostResponse.GetIndex hostResponse = await HostService.GetIndexAsync(new HostRequest.GetIndex { Page = 1, Amount = 50 });
+        Hosts = hostResponse.Hosts!;
+
+        CustomerResponse.GetIndex customerRequest = await CustomerService.GetIndexAsync(new CustomerRequest.GetIndex { Amount = 50, Page = 1 });
+        Customers = customerRequest.Customers!;
+
+        AccountResponse.GetIndex accountRequest = await AccountService.GetIndexAsync(new AccountRequest.GetIndex { Amount = 50, Page = 1 });
+        Accounts = accountRequest.Accounts!;
+
+        PortResponse.GetAll portRequest = await PortService.GetAllAsync(new PortRequest.GetAll());
+        Ports = portRequest.Ports!;
+    }
+
+    private bool FetchingResources()
+    {
+        return (Hosts is null) || (Customers is null) || (Accounts is null) || (Ports is null);
+    }
+
+
+    #region Dropdown Status
+    private Dictionary<string, string> CreateStatusOptions()
+    {
+        return Enum.GetValues(typeof(Status))
+            .Cast<Status>()
+            .ToDictionary(x => Localizer[x.ToString()].ToString(), x => x.ToString());
+    }
+
+    private void SetStatus(string statusString)
+    {
+        bool success = Enum.TryParse(statusString, out Status status);
+        if (success) VirtualMachine.Status = status;
+    }
+    #endregion
+    #region Dropdown Mode
+    private Dictionary<string, string> CreateModeOptions()
+    {
+        return Enum.GetValues(typeof(Mode))
+            .Cast<Mode>()
+            .ToDictionary(x => x.ToString(), x => x.ToString());
+    }
+
+    private void SetMode(string modeString)
+    {
+        bool success = Enum.TryParse(modeString, out Mode mode);
+        if (success) VirtualMachine.Mode = mode;
+    }
+    #endregion
+    #region DropDown Template
+    private Dictionary<string, string> CreateTemplateOptions()
+    {
+        return Enum.GetValues(typeof(Template))
+            .Cast<Template>()
+            .ToDictionary(x => Localizer[x.ToString()].ToString(), x => x.ToString());
+    }
+
+    private void SetTemplate(string templateString)
+    {
+        bool success = Enum.TryParse(templateString, out Template template);
+        if (success) VirtualMachine.Template = template;
+    }
+    #endregion
+    #region DropDown BackupFrequency
+    private Dictionary<string, string> MakeBackUpFrequencyItems()
+    {
+        return Enum.GetValues(typeof(BackupFrequency))
+            .Cast<BackupFrequency>()
+            .ToDictionary(x => Localizer[x.ToString()].ToString(), x => x.ToString());
+    }
+
+    private void SetBackUpFrequency(string backupFrequencyString)
+    {
+        bool success = Enum.TryParse(backupFrequencyString, out BackupFrequency backupFrequency);
+        if (success) VirtualMachine.BackupFrequency = backupFrequency;
+    }
+    #endregion
+    #region DropDown Availability
+    private Dictionary<string, string> CreateDayOptions()
+    {
+        return Enum.GetValues(typeof(Availability))
+            .Cast<Availability>()
+            .ToDictionary(x => Localizer![x.ToString()].ToString(), x => x.ToString());
+    }
+
+    private void AddDay(string dayString)
+    {
+        bool success = Enum.TryParse(dayString, out Availability day);
+        if (success)
+        {
+            VirtualMachine.Availabilities.Add(day);
+        }
+    }
+
+    private void RemoveDay(Availability value)
+    {
+        VirtualMachine.Availabilities.Remove(value);
+    }
+    #endregion
+    #region DropDown Ports
+    private Dictionary<string, string> CreatePortOptions()
+    {
+        return Ports!.ToDictionary(port => $"{port.Service} ({port.Number})", port => port.Number.ToString());
+    }
+
+    private void AddPort(string portNumberString)
+    {
+        bool success = int.TryParse(portNumberString, out int portNumber);
+
+        if (success && !VirtualMachine.Ports.Where(p => p == portNumber).Any())
+        {
+            VirtualMachine.Ports.Add(portNumber);
+            chosenPorts.Add(Ports!.Where(port => port.Number == portNumber).SingleOrDefault()!);
+
+        }
+    }
+    public void RemovePort(PortDto port)
+    {
+        VirtualMachine.Ports.Remove(port.Number);
+        chosenPorts.Remove(Ports!.Where(p => p.Number == port.Number).SingleOrDefault()!);
+    }
+    #endregion
+    #region DropDown Host
+    private Dictionary<string, string> CreateHostOptions()
+    {
+        return Hosts!.ToDictionary(host => host.Name.ToString(), host => host.Id.ToString());
+    }
+
+    private async Task SetHost(string hostIdString)
+    {
+        bool success = int.TryParse(hostIdString, out int hostId);
+
+        if (success)
+        {
+            VirtualMachine.HostId = hostId;
+            var response = await HostService.GetDetailAsync(new HostRequest.GetDetail() { HostId = hostId });
+            chosenHost = response.Host;
+        }
+    }
+    #endregion
+    #region DropDown Requester and User
+    private Dictionary<string, string> CreateCustomerOptions()
+    {
+        return Customers!.ToDictionary(customer => $"{customer.Id}. {customer.Name}", x => JsonConvert.SerializeObject(x));
+    }
+
+    private void SetRequester(string requesterString)
+    {
+        VirtualMachine.RequesterId = JsonConvert.DeserializeObject<CustomerDto.Index>(requesterString)!.Id;
+    }
+
+    private void SetUser(string userString)
+    {
+        VirtualMachine.UserId = JsonConvert.DeserializeObject<CustomerDto.Index>(userString)!.Id;
+    }
+    #endregion
+    #region DropDown Account
+    private Dictionary<string, string> CreateAccountOptions()
+    {
+        return Accounts!.ToDictionary(account => account.GetFullName(), account => JsonConvert.SerializeObject(account));
+    }
+
+    private void SetAccount(string accountString)
+    {
+        VirtualMachine.AdministratorId = JsonConvert.DeserializeObject<AccountDto.Index>(accountString)!.Id;
+    }
+    #endregion
+    #region Credentials
+    private void AddCredential()
+    {
+        VirtualMachine.Credentials.Add(NewCredentials);
+        NewCredentials = new();
+    }
+
+    private void RemoveCredentials(CredentialsDto credentials)
+    {
+        VirtualMachine.Credentials.Remove(credentials);
+    }
+
+    private async void HandleValidSubmit()
+    {
+        VirtualMachineResponse.Create response = await VirtualMachineService.CreateAsync(new VirtualMachineRequest.Create
+        {
+            VirtualMachine = VirtualMachine
+        });
+        Navigation.NavigateTo($"virtual-machine/{response.MachineId}");
+    }
+    #endregion
+
+
+}
